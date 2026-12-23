@@ -137,7 +137,7 @@ async function aiCorrect(){
  aiStatus.textContent='⏳ كنصحح الورقة سؤال بسؤال...';
  let prompt=`Tu es un correcteur de français au Maroc, niveau ${niveau.value}. Corrige la copie d'élève dans l'image selon ce corrigé et barème:\n${corrige.value}\nRéponds UNIQUEMENT en JSON valide, sans markdown, sous cette forme: {"questions":[{"numero":"Q1","reponse_eleve":"...","note":0,"bareme":2,"justification":"..."}],"production":{"note_sur_20":0,"commentaire":"..."},"note_finale_sur_20":0,"appreciation":"...","points_forts":"...","points_a_ameliorer":"..."} Donne une note pour chaque question, sois juste et précis, ne dépasse jamais le barème. Si une réponse est illisible, écris illisible et note 0.`;
  try{
-  let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(apiKey.value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:lastImage.mime,data:lastImage.data}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(apiKey.value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:lastImage.mime,data:lastImage.data}}]}],generationConfig:{responseMimeType:'application/json'}})});
   let j=await res.json(); if(!res.ok)throw new Error(j.error?.message||res.status);
   let txt=j.candidates[0].content.parts.map(p=>p.text||'').join('');
   let d=JSON.parse(txt);
