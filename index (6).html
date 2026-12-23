@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Correcteur Français - Prof Mohamed Ezzouine</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#fff5f7;color:#222}
+header{background:linear-gradient(135deg,#c2185b,#7b1fa2);color:#fff;padding:22px;text-align:center}
+.wrap{max-width:1000px;margin:auto;padding:14px}.card{background:#fff;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 3px 14px #0002}
+input,select,textarea{width:100%;padding:11px;margin:6px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+button{background:#c2185b;color:#fff;border:0;padding:12px 16px;border-radius:11px;font-weight:bold;cursor:pointer;margin:5px}
+button.alt{background:#7b1fa2}button.green{background:#16803c}
+.mode{display:flex;gap:8px;flex-wrap:wrap}.mode button{flex:1;background:#eee;color:#222}.mode button.on{background:#c2185b;color:#fff}
+.result{font-size:22px;font-weight:bold;text-align:center;background:#fce4ec;padding:16px;border-radius:14px;line-height:1.7}
+img{max-width:100%;border-radius:12px;margin-top:10px}small{color:#666}
+@media print{button,input[type=file]{display:none}body{background:#fff}.card{box-shadow:none}}
+</style></head><body>
+<header><h1>Correcteur Français</h1><p>Primaire • Collège • Lycée<br><b>Prof Mohamed Ezzouine</b></p></header>
+<div class="wrap">
+
+<div class="card"><h2>Élève / التلميذ</h2><div class="grid">
+<input id="nom" placeholder="Nom et prénom">
+<select id="niveau"><option>Primaire</option><option>1AC</option><option>2AC</option><option>3AC</option><option>TC</option><option selected>1BAC</option><option>2BAC</option></select>
+<input id="classe" placeholder="Classe"><input id="devoir" placeholder="Devoir / Examen">
+</div></div>
+
+<div class="card"><h2>📷 قراءة صور الامتحان OCR</h2>
+<p>اختار صورة ورقة التلميذ، التطبيق غادي يقرا الكتابة المطبوعة والواضحة ويحطها لتحت. الكتابة اليدوية خاصها تكون واضحة بزاف، وراجع النص قبل التصحيح.</p>
+<input type="file" id="photo" accept="image/*" capture="environment">
+<div id="ocrStatus"></div><img id="preview">
+<textarea id="ocrText" rows="7" placeholder="النص اللي تقرا من الصورة غادي يبان هنا..."></textarea>
+<button onclick="copyOcr('reponses')">حطو في أجوبة النص واللغة</button>
+<button class="alt" onclick="copyOcr('production')">حطو في Production écrite</button>
+</div>
+
+
+<div class="card"><h2>🤖 التصحيح الذكي بالصورة</h2>
+<p>1) حط مفتاح Gemini API ديالك (كيبقى محفوظ غير في هاتفك).<br>2) حط التصحيح النموذجي والباريم.<br>3) صوّر ورقة التلميذ من خانة الصورة الفوق، وكليكي على صحّح.</p>
+<input id="apiKey" type="password" placeholder="Gemini API Key">
+<textarea id="corrige" rows="6" placeholder="التصحيح النموذجي + الباريم، مثال:
+Q1: ... /2
+Q2: ... /2
+Langue Q1: ... /1
+Production écrite: /10 (pertinence, cohérence, vocabulaire, grammaire, orthographe)"></textarea>
+<button class="green" onclick="aiCorrect()">🤖 صحّح الصورة وعطيني نقطة كل سؤال</button>
+<div id="aiStatus"></div><div id="aiResult"></div></div>
+<div class="card"><h2>Mode de calcul / طريقة الحساب</h2>
+<div class="mode">
+<button id="mA" class="on" onclick="setMode('A')">1) Compréhension + Langue /20<br>+ Production /20</button>
+<button id="mB" onclick="setMode('B')">2) Devoir complet /20<br>Compréhension + Langue + Sujet</button>
+</div></div>
+
+<div class="card"><h2>1) Compréhension de texte</h2>
+<textarea id="reponses" rows="4" placeholder="أجوبة التلميذ على أسئلة النص..."></textarea>
+<div class="grid"><label>Note obtenue<input type="number" id="compNote" step="0.25" value="0" oninput="calc()"></label>
+<label>Barème<input type="number" id="compBareme" step="0.25" value="10" oninput="calc()"></label></div></div>
+
+<div class="card"><h2>2) Langue</h2><div class="grid">
+<label>Note obtenue<input type="number" id="langNote" step="0.25" value="0" oninput="calc()"></label>
+<label>Barème<input type="number" id="langBareme" step="0.25" value="10" oninput="calc()"></label></div></div>
+
+<div class="card"><h2>3) Production écrite / Sujet</h2>
+<textarea id="production" rows="8" placeholder="نص التلميذ..." oninput="analyse()"></textarea>
+<div id="analyse"><small>Analyse automatique: 0 mot</small></div>
+<div class="grid">
+<label>Pertinence /<span class="pb">4</span><input type="number" class="prod" step="0.25" value="0" oninput="calc()"></label>
+<label>Cohérence /<span class="pb">4</span><input type="number" class="prod" step="0.25" value="0" oninput="calc()"></label>
+<label>Vocabulaire /<span class="pb">4</span><input type="number" class="prod" step="0.25" value="0" oninput="calc()"></label>
+<label>Grammaire /<span class="pb">4</span><input type="number" class="prod" step="0.25" value="0" oninput="calc()"></label>
+<label>Orthographe /<span class="pb">4</span><input type="number" class="prod" step="0.25" value="0" oninput="calc()"></label>
+</div>
+<div id="sujetBaremeBox" style="display:none"><label>Barème du Sujet dans le devoir /20
+<input type="number" id="sujetBareme" step="0.25" value="10" oninput="calc()"></label>
+<small>مثال: Compréhension /6 + Langue /4 + Sujet /10 = 20. بدّل الباريمات الفوق حتى يكون المجموع 20.</small></div>
+</div>
+
+<div class="card"><div class="result" id="result"></div>
+<textarea id="bilan" rows="3" placeholder="Bilan / ملاحظة الأستاذ"></textarea>
+<button class="green" onclick="saveStudent()">💾 حفظ التلميذ</button>
+<button onclick="exportWord()">Word</button><button class="alt" onclick="exportExcel()">Excel</button>
+<button onclick="window.print()">PDF / طباعة</button>
+<h3>Élèves enregistrés</h3><div id="list"></div>
+<button class="alt" onclick="exportClass()">Excel ديال القسم كامل</button>
+</div>
+<p style="text-align:center"><small>© Prof Mohamed Ezzouine</small></p>
+</div>
+<script>
+let mode='A';
+function v(id){return parseFloat(document.getElementById(id).value)||0}
+function setMode(m){mode=m;mA.classList.toggle('on',m=='A');mB.classList.toggle('on',m=='B');
+sujetBaremeBox.style.display=m=='B'?'block':'none';
+if(m=='B'){compBareme.value=6;langBareme.value=4;sujetBareme.value=10}else{compBareme.value=10;langBareme.value=10}
+calc()}
+function appreciation(n){return n>=18?'Excellent - ممتاز':n>=16?'Très bien - جيد جدا':n>=14?'Bien - جيد':n>=12?'Assez bien - مستحسن':n>=10?'Passable - مقبول':'Insuffisant - غير كاف'}
+function scores(){
+let prod20=[...document.querySelectorAll('.prod')].reduce((s,e)=>s+(parseFloat(e.value)||0),0);
+prod20=Math.min(20,prod20);
+if(mode=='A'){
+ let cl=(v('compNote')+v('langNote'))/(v('compBareme')+v('langBareme')||1)*20;
+ return {cl,prod20,final:(cl+prod20)/2,label:`Compréhension + Langue : ${cl.toFixed(2)}/20<br>Production écrite : ${prod20.toFixed(2)}/20<br>Moyenne finale : ${((cl+prod20)/2).toFixed(2)}/20`}
+}else{
+ let sujet=prod20/20*v('sujetBareme');let totalB=v('compBareme')+v('langBareme')+v('sujetBareme');
+ let final=(v('compNote')+v('langNote')+sujet)/(totalB||1)*20;
+ return {cl:v('compNote')+v('langNote'),prod20,final,sujet,label:`Compréhension : ${v('compNote')}/${v('compBareme')}<br>Langue : ${v('langNote')}/${v('langBareme')}<br>Sujet : ${sujet.toFixed(2)}/${v('sujetBareme')} <small>(Production ${prod20.toFixed(2)}/20)</small><br>Note du devoir : ${final.toFixed(2)}/20`}
+}}
+function calc(){let s=scores();result.innerHTML=s.label+'<br>'+appreciation(s.final)}
+function analyse(){let t=production.value.trim();let mots=t?t.split(/\s+/).length:0;
+let phrases=(t.match(/[.!?]/g)||[]).length;
+let conn=['d\'abord','ensuite','enfin','cependant','pourtant','donc','parce que','par exemple','en revanche','de plus'].filter(c=>t.toLowerCase().includes(c));
+analyseDiv=document.getElementById('analyse');analyseDiv.innerHTML=`<small>${mots} mots • ${phrases} phrases • Connecteurs: ${conn.join(', ')||'aucun'}</small>`}
+photo.onchange=async e=>{let f=e.target.files[0];if(!f)return;preview.src=URL.createObjectURL(f);
+ocrStatus.textContent='⏳ كنقرا الصورة... صبر شوية';
+try{let r=await Tesseract.recognize(f,'fra');ocrText.value=r.data.text;ocrStatus.textContent='✅ ساليت القراءة، راجع النص وصحح الأخطاء';}
+catch(err){ocrStatus.textContent='❌ ما قدرتش نقرا الصورة، جرّب صورة أوضح وإضاءة مزيانة'}}
+function copyOcr(id){document.getElementById(id).value=ocrText.value;analyse()}
+function data(){let s=scores();return{nom:nom.value,niveau:niveau.value,classe:classe.value,devoir:devoir.value,mode,note:+s.final.toFixed(2),production:+s.prod20.toFixed(2),appreciation:appreciation(s.final),bilan:bilan.value,date:new Date().toLocaleDateString()}}
+function saveStudent(){let a=JSON.parse(localStorage.getItem('eleves')||'[]');a.push(data());localStorage.setItem('eleves',JSON.stringify(a));show()}
+function show(){let a=JSON.parse(localStorage.getItem('eleves')||'[]');
+let moy=a.length?(a.reduce((s,e)=>s+e.note,0)/a.length).toFixed(2):0;
+list.innerHTML='<p><b>Moyenne de classe: '+moy+'/20</b></p>'+a.map((e,i)=>`<p>${e.nom} - ${e.niveau} - <b>${e.note}/20</b> ${e.appreciation} <button onclick="del(${i})">✕</button></p>`).join('')}
+function del(i){let a=JSON.parse(localStorage.getItem('eleves')||'[]');a.splice(i,1);localStorage.setItem('eleves',JSON.stringify(a));show()}
+function download(name,content,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+content],{type}));a.download=name;a.click()}
+function exportWord(){let d=data();download((d.nom||'eleve')+'.doc',`<h1>Correction - Prof Mohamed Ezzouine</h1><p>${d.nom} | ${d.niveau} | ${d.classe}</p><p>${result.innerText.replace(/\n/g,'<br>')}</p><p>${d.bilan}</p><h3>Production</h3><p>${production.value}</p>`,'application/msword')}
+function csv(rows){return rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(';')).join('\n')}
+function exportExcel(){let d=data();download((d.nom||'eleve')+'.csv',csv([['Nom','Niveau','Classe','Note/20','Production/20','Appréciation'],[d.nom,d.niveau,d.classe,d.note,d.production,d.appreciation]]),'text/csv')}
+function exportClass(){let a=JSON.parse(localStorage.getItem('eleves')||'[]');download('classe.csv',csv([['Nom','Niveau','Classe','Note/20','Production/20','Appréciation'],...a.map(e=>[e.nom,e.niveau,e.classe,e.note,e.production,e.appreciation])]),'text/csv')}
+
+let lastImage=null;
+photo.addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>lastImage={mime:f.type,data:r.result.split(',')[1]};r.readAsDataURL(f)});
+apiKey.value=localStorage.getItem('geminiKey')||'';
+async function aiCorrect(){
+ if(!apiKey.value)return alert('دخل مفتاح Gemini API');
+ if(!lastImage)return alert('اختار صورة ورقة التلميذ أولا من الفوق');
+ if(!corrige.value.trim())return alert('حط التصحيح النموذجي والباريم');
+ localStorage.setItem('geminiKey',apiKey.value);
+ aiStatus.textContent='⏳ كنصحح الورقة سؤال بسؤال...';
+ let prompt=`Tu es un correcteur de français au Maroc, niveau ${niveau.value}. Corrige la copie d'élève dans l'image selon ce corrigé et barème:\n${corrige.value}\nRéponds UNIQUEMENT en JSON valide, sans markdown, sous cette forme: {"questions":[{"numero":"Q1","reponse_eleve":"...","note":0,"bareme":2,"justification":"..."}],"production":{"note_sur_20":0,"commentaire":"..."},"note_finale_sur_20":0,"appreciation":"...","points_forts":"...","points_a_ameliorer":"..."} Donne une note pour chaque question, sois juste et précis, ne dépasse jamais le barème. Si une réponse est illisible, écris illisible et note 0.`;
+ try{
+  let res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(apiKey.value),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:lastImage.mime,data:lastImage.data}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  let j=await res.json(); if(!res.ok)throw new Error(j.error?.message||res.status);
+  let txt=j.candidates[0].content.parts.map(p=>p.text||'').join('');
+  let d=JSON.parse(txt);
+  aiResult.innerHTML='<table border="1" cellspacing="0" cellpadding="7" style="width:100%;border-collapse:collapse"><tr><th>Question</th><th>Réponse de l\'élève</th><th>Note</th><th>Justification</th></tr>'+
+   d.questions.map(q=>`<tr><td>${q.numero}</td><td>${q.reponse_eleve}</td><td><b>${q.note}/${q.bareme}</b></td><td>${q.justification}</td></tr>`).join('')+'</table>'+
+   `<div class="result">Production : ${d.production?.note_sur_20??'-'}/20<br>Note finale : ${d.note_finale_sur_20}/20<br>${d.appreciation||''}</div><p><b>Points forts:</b> ${d.points_forts||''}</p><p><b>À améliorer:</b> ${d.points_a_ameliorer||''}</p>`;
+  bilan.value=(d.appreciation||'')+' | '+(d.points_a_ameliorer||'');
+  aiStatus.textContent='✅ سالا التصحيح، راجع النقط قبل ما تحفظ';
+ }catch(e){aiStatus.textContent='❌ خطأ: '+e.message}
+}
+calc();show();
+</script></body></html>
